@@ -87,6 +87,16 @@ install.py                   一键安装
 - 改后端：改 `dashboard/plugin_api.py` 后执行 `hermes plugins enable whale-widget`（或重启 Hermes 后端）重新挂载路由。
 - 素材是内联 data URL 的：磁盘插件没有静态资源通道，`build.py` 负责把 `assets/` 里的文件替换进 `plugin.js`。
 
+## 测试
+
+`tests/` 里有一套用 jsdom 跑的离线功能测试（不需要 Hermes 桌面版）：把 `desktop-src/widget.src.js` 的 SDK 导入替换成桩，模拟 `ctx` 与 `host.state.*`，覆盖首屏渲染、峰谷倒计时、点击序列（余额 → 随机台词 → 收起）、5 秒自动收起、每轮消耗气泡（空闲价 / 高峰价）、自动关闭秒数、余额预警、设置菜单与 `POST /reconcile`、dispose 清理。
+
+```bash
+cd tests
+npm install
+npm test
+```
+
 ## 说明与边界
 
 - 「今日已用」是**余额观测口径**：挂件没开着（Hermes 没运行）期间的消耗看不到；可在菜单里用「今日已用校正」按实际值改。

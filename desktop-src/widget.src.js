@@ -513,10 +513,13 @@ export default {
           state.lastError = ''
           state.data = res
           const cur = Number(res.total)
-          if (state.mode === 'none' || state.mode === 'normal') {
-            if (state.mode === 'normal') renderNormal()
-            rollTo(cur)
+          if (state.mode === 'normal') renderNormal()
+          else if (state.mode === 'none') {
+            // keep the (hidden) bubble text in sync so the next open shows fresh numbers
+            state.shown = cur
+            renderNormal()
           }
+          rollTo(cur)
           if (res.stale && state.mode === 'normal') {
             const t = elText.querySelector('.hw-today')
             if (t) t.textContent = '今日已用 ' + fmtMoney(res.currency, (res.today || {}).spent || 0) + ' · 缓存'

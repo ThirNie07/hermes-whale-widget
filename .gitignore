@@ -4,3 +4,4 @@ __pycache__/
 desktop-src/plugin.js
 desktop-src/*.check.mjs
 .DS_Store
+node_modules/
