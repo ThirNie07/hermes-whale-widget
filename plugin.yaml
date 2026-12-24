@@ -1,4 +1,4 @@
 name: whale-widget
-version: 0.2.0
+version: 0.2.1
 description: "小鲸鱼余额挂件（Hermes 桌面版）：右下角鲸鱼娘显示 DeepSeek 余额、今日已用、峰谷时段、每轮对话消耗，可拖拽吸附 / 音效 / 设置菜单。"
 author: "ThirNie07 (Hermes desktop port of MeteorNOX/DeepSeek-Balance-Whale-Widget)"

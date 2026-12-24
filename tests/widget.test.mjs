@@ -307,6 +307,39 @@ await test('settings menu builds controls and reconcile posts', async () => {
   assert.ok(restCalls.some((c) => c.path === '/reconcile' && c.opts && c.opts.method === 'POST'), 'reconcile posted')
 })
 
+await test('menu button is visible without hover (opacity > 0)', () => {
+  const btn = root.querySelector('.hw-menubtn')
+  assert.ok(btn, 'menu button exists')
+  assert.equal(btn.style.display, '', 'button is not display:none')
+  const css = document.getElementById('hw-style').textContent
+  assert.match(css, /\.hw-menubtn\{[^}]*opacity:\.55/, 'menubtn has a visible default opacity')
+  assert.match(css, /\.hw-root\.hw-menu-open \.hw-menubtn\{[^}]*opacity:1/, 'menu open keeps the button lit')
+})
+
+await test('right-click on whale opens the settings menu', async () => {
+  // close whatever menu state previous tests left behind
+  document.body.dispatchEvent(new dom.window.MouseEvent('pointerdown', { bubbles: true }))
+  assert.notEqual(menu.style.display, 'block', 'menu closed before test')
+  const img = root.querySelector('.hw-img')
+  img.dispatchEvent(new dom.window.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 700, clientY: 400 }))
+  assert.equal(menu.style.display, 'block', 'contextmenu opens menu')
+  assert.match(menu.textContent, /小鲸鱼设置/)
+  // right-click again closes it
+  img.dispatchEvent(new dom.window.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 700, clientY: 400 }))
+  assert.equal(menu.style.display, 'none', 'contextmenu toggles menu closed')
+})
+
+await test('long press on whale opens the settings menu (no click sequence)', async () => {
+  document.body.dispatchEvent(new dom.window.MouseEvent('pointerdown', { bubbles: true }))
+  const img = root.querySelector('.hw-img')
+  img.dispatchEvent(new dom.window.MouseEvent('pointerdown', { bubbles: true, button: 0 }))
+  await advance(600) // LONG_PRESS_MS = 550
+  assert.equal(menu.style.display, 'block', 'long press opens menu')
+  root.dispatchEvent(new dom.window.MouseEvent('pointerup', { bubbles: true, button: 0 }))
+  await flush()
+  assert.equal(root.classList.contains('hw-open'), false, 'long press does not open the bubble')
+})
+
 await test('dispose removes DOM', () => {
   for (const fn of ctxDisposers) fn()
   assert.equal(document.getElementById('hw-root'), null)

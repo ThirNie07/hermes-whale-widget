@@ -23,6 +23,7 @@ const ALERT_HIDE_MS = 9000
 const SNAP_FRACTION = 0.25
 const DRAG_SLOP_SQ = 9
 const USAGE_POLL_MS = 500
+const LONG_PRESS_MS = 550
 
 // DeepSeek CNY / 百万 token，[空闲, 高峰]
 const BASE_PRICE = { hit: [0.02, 0.04], miss: [1, 2], out: [4, 8] }
@@ -95,8 +96,8 @@ const CSS = `
 .hw-phase-off{color:#2e9e5b;font-weight:800}
 .hw-menubtn{position:absolute;top:-4px;right:-4px;width:26px;height:26px;padding:0;border:none;border-radius:50%;
   background:rgba(32,49,112,.86);color:#fff;font-size:16px;line-height:26px;text-align:center;cursor:pointer;
-  opacity:0;transition:opacity .15s ease;pointer-events:auto}
-.hw-root:hover .hw-menubtn,.hw-menubtn:focus{opacity:1}
+  opacity:.55;transition:opacity .15s ease;pointer-events:auto}
+.hw-root:hover .hw-menubtn,.hw-menubtn:hover,.hw-menubtn:focus,.hw-root.hw-menu-open .hw-menubtn{opacity:1}
 .hw-root.hw-nomenu .hw-menubtn{display:none}
 .hw-menu{position:fixed;z-index:41;display:none;width:270px;box-sizing:border-box;pointer-events:auto;
   max-height:min(560px,calc(100vh - 24px));overflow:auto;padding:10px 12px 12px;
@@ -221,7 +222,7 @@ export default {
           '<div class="hw-text"></div>' +
         '</div>' +
       '</div>' +
-      '<button class="hw-menubtn" type="button" title="小鲸鱼设置">⋯</button>'
+      '<button class="hw-menubtn" type="button" title="小鲸鱼设置（右键 / 长按鲸鱼也可以）" aria-label="小鲸鱼设置">⋯</button>'
     document.body.appendChild(root)
 
     const menu = el('div', 'hw-menu')
@@ -249,6 +250,8 @@ export default {
       rollRaf: 0,
       hideTimer: 0,
       drag: null,
+      longTimer: 0,
+      longFired: false,
       menuOpen: false,
       mode: 'none',          // none | normal | random | cost | alert
       lastRandom: -1,
@@ -338,6 +341,7 @@ export default {
       root.style.top = top + 'px'
       root.classList.toggle('hw-left', cfg.snapOn !== false && state.snapH === 'l')
       root.classList.toggle('hw-nomenu', cfg.menuButton === false)
+      root.classList.toggle('hw-menu-open', state.menuOpen)
       if (state.menuOpen) positionMenu()
     }
 
@@ -638,7 +642,18 @@ export default {
       }
       root.classList.add('hw-drag')
       body.classList.add('hw-press')
+      state.longFired = false
       playPress()
+      if (state.longTimer) state.longTimer()
+      state.longTimer = ctx.setTimeout(() => {
+        state.longTimer = 0
+        const d = state.drag
+        if (!d || d.moved) return
+        state.longFired = true
+        body.classList.remove('hw-press')
+        root.classList.remove('hw-drag')
+        openMenu({ x: d.startX - 130, y: d.startY - 30 })
+      }, LONG_PRESS_MS)
       try { root.setPointerCapture(ev.pointerId) } catch (e) {}
     }
     function onPointerMove(ev) {
@@ -646,7 +661,10 @@ export default {
       if (!d || ev.pointerId !== d.id) return
       const dx = ev.clientX - d.startX
       const dy = ev.clientY - d.startY
-      if (!d.moved && dx * dx + dy * dy >= DRAG_SLOP_SQ) d.moved = true
+      if (!d.moved && dx * dx + dy * dy >= DRAG_SLOP_SQ) {
+        d.moved = true
+        if (state.longTimer) { state.longTimer(); state.longTimer = 0 }
+      }
       if (!d.moved) return
       const vw = window.innerWidth
       const vh = window.innerHeight
@@ -661,6 +679,8 @@ export default {
       state.drag = null
       root.classList.remove('hw-drag')
       body.classList.remove('hw-press')
+      if (state.longTimer) { state.longTimer(); state.longTimer = 0 }
+      if (state.longFired) { state.longFired = false; return }
       playRelease()
       try { root.releasePointerCapture(d.id) } catch (e) {}
       if (!d.moved) {
@@ -898,6 +918,7 @@ export default {
     function openMenu(at) {
       buildMenu()
       state.menuOpen = true
+      root.classList.add('hw-menu-open')
       menu.style.display = 'block'
       positionMenu()
       if (at && Number.isFinite(at.x) && Number.isFinite(at.y)) {
@@ -909,6 +930,7 @@ export default {
     }
     function closeMenu() {
       state.menuOpen = false
+      root.classList.remove('hw-menu-open')
       menu.style.display = 'none'
     }
 
@@ -917,11 +939,14 @@ export default {
     ctx.addEventListener(root, 'pointermove', onPointerMove)
     ctx.addEventListener(root, 'pointerup', onPointerUp)
     ctx.addEventListener(root, 'pointercancel', onPointerUp)
-    ctx.addEventListener(root, 'contextmenu', (ev) => {
+    ctx.addEventListener(window, 'contextmenu', (ev) => {
+      const t = ev.target
+      if (!t || !root.contains(t)) return
       ev.preventDefault()
+      ev.stopPropagation()
       if (state.menuOpen) closeMenu()
-      else openMenu({ x: ev.clientX - 130, y: ev.clientY - 40 })
-    })
+      else openMenu({ x: ev.clientX - 130, y: ev.clientY - 30 })
+    }, true)
     ctx.addEventListener(btnMenu, 'click', (ev) => {
       ev.stopPropagation()
       if (state.menuOpen) closeMenu()
